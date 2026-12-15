@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>急診醫學評核系統 v5.32</title>
+<title>急診醫學評核系統 v5.33</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <!-- Firestore accessed via REST API (no SDK needed - more reliable on mobile/file:// contexts) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -369,7 +369,7 @@ body{font-size:var(--base-font,17px)}
 <div class="sbo" id="sbo" onclick="closeSB()"></div>
 <aside class="sidebar" id="sb">
   <div class="sb-logo">
-    <div class="sb-tag">TSEM · CBME 2025 v5.32</div>
+    <div class="sb-tag">TSEM · CBME 2025 v5.33</div>
     <h1>急診醫學<br>住院醫師評核系統</h1>
   </div>
   <nav class="sb-nav">
@@ -534,7 +534,7 @@ body{font-size:var(--base-font,17px)}
     </div>
   </div>
   <div class="wpane" id="wp2">
-    <div class="al ai mb4"><b>EPA 等級說明</b>（主治醫師評 1-5 分；2a/2b 及 3a/3b/3c 細分由 CCC 設定）</div>
+    <div class="al ai mb4"><b>EPA 等級說明</b>（主治醫師評 1-5 分；CCC 結果以 1–5 分、可含 .5 記錄）</div>
     <div class="card mb4"><div class="ct"><span class="dot" style="background:var(--a2)"></span>EPA 信任度評分</div><div id="epa-form"></div></div>
     <div class="ifl mt3 wiz-nav" style="justify-content:space-between">
       <button class="btn bs bsm" onclick="goStep(1)">← 上一步</button>
@@ -933,7 +933,7 @@ body{font-size:var(--base-font,17px)}
     <div style="font-size:12.5px;color:var(--t2)">每個月的班表連結已移到「人員與排班 → 班表」，切到那個月份就能貼上。</div>
     <button class="btn bs bsm mt3" onclick="nav('schedule')">前往班表 →</button>
   </div>
-  <div class="g2 mb4">
+  <div class="mb4">
     <div class="card">
       <div class="ah">🎯 評核上限</div>
       <div class="fg"><label>每月每項 EPA 上限（0=不限）</label><div class="ifl"><input type="number" id="q-em" style="width:60px;text-align:center" min="0" max="50"></div></div>
@@ -948,17 +948,11 @@ body{font-size:var(--base-font,17px)}
       <div class="g2"><div class="fg"><label>新密碼</label><input type="password" id="pw-n"></div><div class="fg"><label>確認</label><input type="password" id="pw-c"></div></div>
       <button class="btn bs bsm" onclick="changePw()">更新密碼</button>
     </div>
-    <div class="card">
-      <div class="ah">🏥 SHHER 矩陣設定</div>
-      <p style="font-size:11px;color:var(--t2);margin-bottom:10px">設定各住院醫師的獨立診 / 留觀 / 九診執業狀態（手動設定）</p>
-      <div class="fg"><label>選擇住院醫師</label><select id="ward-res" onchange="renderWardPanel()" style="max-width:200px"><option value="">— 選擇 —</option></select></div>
-      <div id="ward-panel"></div>
-    </div>
   </div>
   <!-- CCC Settings -->
   <div class="card mb4">
-    <div class="ah">🎓 CCC 執業等級設定（每年2次）</div>
-    <p style="font-size:11px;color:var(--t2);margin-bottom:10px">設定各住院醫師 EPA 細分等級（2a/2b、3a/3b/3c）及 Milestone 子項目鎖定。CCC後更新。</p>
+    <div class="ah">🎓 Milestone 子項目鎖定（CCC 後更新）</div>
+    <p style="font-size:11px;color:var(--t2);margin-bottom:10px">已達成的子項目鎖定後不再出現在評核選項。CCC 的 EPA／Milestone 分數請用「SHHER 執業矩陣 → CCC 貼上」匯入。</p>
     <div class="fg"><label>選擇住院醫師</label><select id="ccc-res" onchange="renderCCCPanel()" style="max-width:200px"><option value="">— 選擇 —</option></select></div>
     <div id="ccc-panel"></div>
   </div>
@@ -3031,9 +3025,7 @@ function getCCCScore(res, epaId, nthBack){
   }else{
     levels=res.cccLevels||{};
   }
-  const lv=levels[epaId]||'';
-  const map={'1':1,'2':2,'2a':2,'2b':2,'3':3,'3a':3,'3b':3,'3c':3,'4':4,'5':5};
-  return map[lv]||getLatestEpaScore(res.id,epaId);
+  return epaToNum(levels[epaId])??getLatestEpaScore(res.id,epaId);
 }
 function swShherTab(tab,el){
   document.querySelectorAll('#shher-tabs .tab').forEach(t=>t.classList.remove('active'));
@@ -3096,7 +3088,17 @@ function buildShherSection(title,rows,activeRes,getScore,getSub){
 // stored silently (an unknown key is invisible to charts and the matrix).
 const CCC_CODE_ALIAS={PBLI:'PBLI1',PBL1:'PBLI1',PBL2:'PBLI2'};
 const escH=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const EPA_LEVELS=['1','2','2a','2b','3','3a','3b','3c','4','5'];
+const EPA_LEVELS=['1','1.5','2','2.5','3','3.5','4','4.5','5'];
+// Older CCC data may hold 2a/2b/3a/3b/3c: still read (2a/2b → 2, 3a/3b/3c → 3), no longer entered.
+const EPA_LEGACY={'2a':2,'2b':2,'3a':3,'3b':3,'3c':3};
+function epaToNum(v){
+  if(v==null||v==='')return null;
+  const t=String(v).normalize('NFKC').trim().toLowerCase();
+  if(t in EPA_LEGACY)return EPA_LEGACY[t];
+  if(!/^\d+(\.\d+)?$/.test(t))return null;
+  const n=parseFloat(t);
+  return n>=1&&n<=5&&Math.round(n*2)===n*2?n:null;
+}
 function cccItemKind(id){
   if(EPA.some(e=>e.id===id))return'epa';
   if(MS.some(m=>m.id===id||(m.items||[]).some(i=>i.id===id)))return'ms';
@@ -3107,15 +3109,15 @@ function normalizeCCCCode(raw){
   if(CCC_CODE_ALIAS[c])c=CCC_CODE_ALIAS[c];
   return cccItemKind(c)?c:null;
 }
-// EPA: '1','2','2a','2b','3','3a','3b','3c','4','5' (kept as strings).
+// EPA: 1–5 in 0.5 steps, kept as strings ('3.5'); old 2a/2b/3a/3b/3c still accepted.
 // Milestone: a number 1–5 (0.5 steps allowed). Returns {ok,val} or {ok:false,why}.
 function parseCCCScore(kind,raw){
   const t=normCode(raw).toLowerCase();
   if(kind==='epa'){
-    const n=parseFloat(t);
-    if(EPA_LEVELS.includes(t))return{ok:true,val:t};
-    if(/^[1-5](\.0+)?$/.test(t))return{ok:true,val:String(n)};
-    return{ok:false,why:'EPA 等級需為 1、2、2a、2b、3a、3b、3c、4、5'};
+    if(t in EPA_LEGACY)return{ok:true,val:t};
+    const n=epaToNum(t);
+    if(n!=null)return{ok:true,val:String(n)};
+    return{ok:false,why:'EPA 等級需為 1–5（可含 .5，例如 3.5）'};
   }
   if(!/^\d+(\.\d+)?$/.test(t))return{ok:false,why:'Milestone 分數需為數字 1–5'};
   const n=parseFloat(t);
@@ -3256,7 +3258,7 @@ function editCCCEntry(resId,idx){
   document.getElementById('ccc-edit-date').value=entry.date;
   document.getElementById('ccc-edit-half').value=entry.half||'';
   // Build editable score table for all items in this snapshot.
-  // EPA → level picker (1…5 incl. 2a/2b/3a/3b/3c); Milestone → number 1–5.
+  // EPA → level picker 1–5 (0.5 steps); Milestone → number 1–5.
   // An unknown code gets an editable code box so it can be corrected here.
   const allKeys=Object.keys(entry.levels).sort();
   const wrap=document.getElementById('ccc-edit-items');
@@ -3266,7 +3268,7 @@ function editCCCEntry(resId,idx){
     const codeCell=kind?`<span style="font-size:11px;min-width:50px;font-family:'DM Mono';color:var(--a2)">${k}</span>`
       :`<input type="text" value="${escH(k)}" data-code-for="${i}" style="width:70px;font-size:11px;border-color:var(--danger)">`;
     const valCell=kind==='epa'
-      ?`<select data-key="${escH(k)}" data-i="${i}" style="width:66px">${EPA_LEVELS.map(o=>`<option ${String(v)===o?'selected':''}>${o}</option>`).join('')}${EPA_LEVELS.includes(String(v))?'':`<option selected value="${escH(v)}">${escH(v)}（無效）</option>`}</select>`
+      ?`<select data-key="${escH(k)}" data-i="${i}" style="width:66px">${EPA_LEVELS.map(o=>`<option ${String(v)===o?'selected':''}>${o}</option>`).join('')}${EPA_LEVELS.includes(String(v))?'':`<option selected value="${escH(v)}">${escH(v)}${String(v).toLowerCase() in EPA_LEGACY?'（舊制）':'（無效）'}</option>`}</select>`
       :`<input type="text" inputmode="decimal" value="${escH(v)}" style="width:60px;text-align:center" data-key="${escH(k)}" data-i="${i}">`;
     return`<div class="ifl" style="gap:8px;margin-bottom:5px;align-items:center">
       ${codeCell}
@@ -3306,17 +3308,8 @@ function saveCCCEdit(){
   renderGrowthChart();
 }
 
-// Growth-chart scales. EPA: 7 evenly spaced levels 1,2,3a,3b,3c,4,5
-// (2a/2b sit on 2; a bare "3" counts as 3a). Milestone: the plain number
-// on a 1–5 axis — never converted to 3a/3b.
-const EPA_AXIS=['1','2','3a','3b','3c','4','5'];
-const EPA_Y={'1':1,'2':2,'2a':2,'2b':2,'3':3,'3a':3,'3b':4,'3c':5,'4':6,'5':7};
-function epaLevelToY(v){
-  if(v==null||v==='')return null;
-  let t=String(v).trim().toLowerCase();
-  if(/^[1-5]\.0+$/.test(t))t=t[0];
-  return EPA_Y[t]??null;
-}
+// Growth-chart scales: EPA and Milestone both on a plain 1–5 axis (0.5 steps).
+function epaLevelToY(v){return epaToNum(v);}
 function msScoreToY(v){
   if(v==null||v==='')return null;
   if(typeof v!=='number'&&!/^\s*\d+(\.\d+)?\s*$/.test(String(v)))return null;
@@ -3366,7 +3359,7 @@ function renderGrowthChart(){
     plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10},color:'#94a3b8'}}},
     scales:{
       y:cat==='epa'
-        ?{min:0.5,max:7.5,ticks:{stepSize:1,color:'#94a3b8',callback:v=>EPA_AXIS[v-1]||''},grid:{color:'rgba(148,163,184,.15)'}}
+        ?{min:1,max:5,ticks:{stepSize:0.5,color:'#94a3b8'},grid:{color:'rgba(148,163,184,.15)'}}
         :{min:1,max:5,ticks:{stepSize:0.5,color:'#94a3b8'},grid:{color:'rgba(148,163,184,.15)'}},
       x:{ticks:{color:'#94a3b8'},grid:{color:'rgba(148,163,184,.08)'}}
     }
@@ -3375,9 +3368,9 @@ function renderGrowthChart(){
   if(detail){
     const prevH=hist.length>1?hist[hist.length-2]:null;
     const items=cat==='epa'?EPA.map(e=>({id:e.id,n:e.n})):MS.map(m=>({id:m.id,n:m.n}));
-    // Same scale as the chart; colour bands: EPA 4+ / 3a+ / 2 / 1, MS 4 / 3 / 2 / <2
+    // Same scale as the chart; colour bands 4 / 3 / 2 / <2
     const toY=cat==='epa'?epaLevelToY:msScoreToY;
-    const lvCol=y=>cat==='epa'?(y>=6?'#22c55e':y>=3?'var(--a3)':y>=2?'var(--a2)':'var(--danger)'):(y>=4?'#22c55e':y>=3?'var(--a3)':y>=2?'var(--a2)':'var(--danger)');
+    const lvCol=y=>y>=4?'#22c55e':y>=3?'var(--a3)':y>=2?'var(--a2)':'var(--danger)';
     const badVals=[];
     hist.forEach(h=>items.forEach(it=>{const v=h.levels[it.id];if(v!=null&&v!==''&&toY(v)==null)badVals.push(`${h.date} ${it.id}「${v}」`);}));
     detail.innerHTML=`<div class="card"><div class="ct"><span class="dot"></span>各項目 CCC 分數變化</div><div style="overflow-x:auto"><table style="width:100%;font-size:11.5px;border-collapse:collapse">
@@ -3398,7 +3391,7 @@ function renderGrowthChart(){
           ${prevH?`<td style="padding:5px 8px;text-align:center;font-weight:700;color:${diff===null?'var(--t3)':diff>0?'#22c55e':diff<0?'var(--danger)':'var(--t3)'}">${diff===null?'—':diff>0?'▲進步':diff<0?'▼退步':'→'}</td>`:''}
         </tr>`;
       }).join('')}
-      </tbody></table></div>${badVals.length?`<div class="al ai mt3">⚠ 以下分數不符合${cat==='epa'?' EPA 等級（1、2、2a、2b、3a、3b、3c、4、5）':' Milestone 1–5 分'}，沒有畫在圖上，請到「CCC 貼上」分頁編輯：<br>${badVals.map(escH).join('<br>')}</div>`:''}</div>`;
+      </tbody></table></div>${badVals.length?`<div class="al ai mt3">⚠ 以下分數不符合${cat==='epa'?' EPA 等級 1–5（可含 .5）':' Milestone 1–5 分'}，沒有畫在圖上，請到「CCC 貼上」分頁編輯：<br>${badVals.map(escH).join('<br>')}</div>`:''}</div>`;
   }
 }
 
@@ -4051,22 +4044,12 @@ async function loadSchedLog(){
     el.innerHTML=list.slice(0,20).map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--border)"><div style="color:var(--t3);font-size:11px">${escH(e.at||'')} · ${e.trigger==='auto'?'自動':'手動'}</div>${fmtSchedLog(e)}</div>`).join('')||'<div style="color:var(--t3)">尚無同步紀錄</div>';
   }catch(e){el.innerHTML=`<div style="color:var(--t3)">無法讀取同步紀錄：${escH(e.message)}</div>`;}
 }
-function initAdmin(){try{renderSchedSrc();}catch(e){showJsError('班表連結提醒載入失敗: '+e.message);}const qem=document.getElementById('q-em');const qmm=document.getElementById('q-mm');if(qem)qem.value=CFG.qEpaM||0;if(qmm)qmm.value=CFG.qMsM||0;populateSel('ccc-res',false);populateSel('ward-res',false);renderAdmToggles();renderItemEditor();}
+function initAdmin(){try{renderSchedSrc();}catch(e){showJsError('班表連結提醒載入失敗: '+e.message);}const qem=document.getElementById('q-em');const qmm=document.getElementById('q-mm');if(qem)qem.value=CFG.qEpaM||0;if(qmm)qmm.value=CFG.qMsM||0;populateSel('ccc-res',false);renderAdmToggles();renderItemEditor();}
 function renderCCCPanel(){
   const resId=document.getElementById('ccc-res').value;const panel=document.getElementById('ccc-panel');if(!resId){panel.innerHTML='';return;}
   const r=getRes(resId);
-  let html=`<div class="g2 mt3">
-    <div><div style="font-size:11px;color:var(--t2);font-weight:600;margin-bottom:6px">EPA 細分等級（CCC決定）</div>
-    ${EPA.map(epa=>{const lv=r?.cccLevels?.[epa.id]||'';return`<div class="tw"><div><div class="tl">${epa.id} ${epa.n}</div><div class="tsb">目前：${lv||'未設定'}</div></div>
-      <select style="width:75px;font-size:11px" onchange="setCCCLv('${resId}','${epa.id}',this.value)"><option value="">—</option>${['1','2a','2b','3a','3b','3c','4','5'].map(v=>`<option ${lv===v?'selected':''}>${v}</option>`).join('')}</select>
-    </div>`;}).join('')}
-    <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)">
-      <button class="btn bpu bsm" onclick="saveCCCSnapshot('${resId}')">📸 儲存CCC快照</button>
-      <div style="font-size:11px;color:var(--t3);margin-top:5px">歷史快照：${(r?.cccHistory||[]).map((h,i)=>`${i+1}. ${h.date}`).join('　')||'（尚無）'}</div>
-      <div style="font-size:11px;color:var(--t3)">儲存快照後，SHHER矩陣可選擇查看不同次 CCC 的資料。</div>
-    </div>
-    </div>
-    <div><div style="font-size:11px;color:var(--t2);font-weight:600;margin-bottom:6px">Milestone 子項目鎖定</div>
+  let html=`<div class="mt3">
+    <div>
     ${MS.map(ms=>{
       const allItems=ms.items.filter(i=>i.lv<=4);
       const scItems=allItems.filter(i=>i.shiftCard);
@@ -4090,16 +4073,6 @@ function renderCCCPanel(){
   </div>`;
   panel.innerHTML=html;
 }
-function setCCCLv(resId,id,val){const r=getRes(resId);if(!r)return;if(!r.cccLevels)r.cccLevels={};r.cccLevels[id]=val;save();autoSyncDebounced();}
-function saveCCCSnapshot(resId){
-  const r=getRes(resId);if(!r)return;
-  if(!r.cccHistory)r.cccHistory=[];
-  const snap={date:tod(),levels:{...r.cccLevels}};
-  r.cccHistory.push(snap);
-  save();
-  alert('CCC 快照已儲存！（共 '+r.cccHistory.length+' 次）\nSHHER 矩陣下拉選單可選擇查看前幾次的 CCC 資料。');
-  renderCCCPanel();
-}
 function setItemLk(resId,id,val){
   const r=getRes(resId);if(!r)return;if(!r.itemLocks)r.itemLocks={};
   r.itemLocks[id]=val;
@@ -4120,12 +4093,6 @@ function setItemLk(resId,id,val){
   save();autoSyncDebounced();renderCCCPanel();
 }
 function setMsMonthLimit(resId,msId,val){const r=getRes(resId);if(!r)return;if(!r.msMonthLimits)r.msMonthLimits={};const v=val===''?null:parseInt(val);if(v===null)delete r.msMonthLimits[msId];else r.msMonthLimits[msId]=v;save();autoSyncDebounced();}
-function renderWardPanel(){
-  const resId=document.getElementById('ward-res').value;const panel=document.getElementById('ward-panel');if(!resId){panel.innerHTML='';return;}
-  const r=getRes(resId);const ward=r?.ward||{ind:'',obs:'',er:''};
-  panel.innerHTML=`<div class="g3 mt3">${[['ind','獨立診'],['obs','留觀'],['er','九診']].map(([k,label])=>`<div class="fg"><label>${label}</label><select onchange="setWard('${resId}','${k}',this.value)"><option value="">—（自動）</option>${['可','特','否'].map(v=>`<option ${ward[k]===v?'selected':''} value="${v}">${v==='可'?'可執行':v==='特'?'特定狀況':'不可執行'}</option>`).join('')}</select></div>`).join('')}</div>`;
-}
-function setWard(resId,key,val){const r=getRes(resId);if(!r)return;if(!r.ward)r.ward={};r.ward[key]=val;save();autoSyncDebounced();}
 function renderAdmToggles(){document.getElementById('adm-ep').innerHTML=EPA.map(e=>`<div class="tw"><div class="tl">${e.id} ${e.n}</div><label class="tog"><input type="checkbox" ${CFG.enEpa[e.id]?'checked':''} onchange="togEn('epa','${e.id}',this.checked)"><span class="tsl"></span></label></div>`).join('');document.getElementById('adm-ms').innerHTML=MS_CATS.map(cat=>`<div style="margin-bottom:5px"><div style="font-size:9.5px;color:var(--a2);padding:4px 0;font-weight:600">${cat}</div>${MS.filter(m=>m.cat===cat).map(m=>`<div class="tw"><div class="tl" style="font-size:11px">${m.id} ${m.n}</div><label class="tog"><input type="checkbox" ${CFG.enMs[m.id]?'checked':''} onchange="togEn('ms','${m.id}',this.checked)"><span class="tsl"></span></label></div>`).join('')}</div>`).join('');}
 function togEn(t,id,val){if(t==='epa')CFG.enEpa[id]=val;else CFG.enMs[id]=val;saveAdmin(true);}
 async function repairRoster(){
