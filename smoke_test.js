@@ -10,6 +10,7 @@ global.Date = class extends RealDate { constructor(...a) { a.length ? super(...a
 const fs = require('fs');
 const file = process.argv[2] || 'index.html';
 const html = fs.readFileSync(file, 'utf8');
+global.__HTML = html;
 let js = '';
 (html.match(/<script[^>]*>([\s\S]*?)<\/script>/g) || []).forEach(s => { js += s.replace(/<\/?script[^>]*>/g, '') + '\n'; });
 
@@ -282,7 +283,9 @@ js = js.replace(/\ninit\(\);\s*$/, '\n') + `
     '2\\t'+nm('RG')+'\\tR3\\t2026/06\\tXYZ9\\t2',
     '3\\t'+nm('RG')+'\\tR3\\t2026/06\\tEPA1\\t3c',
     '4\\t'+nm('RG')+'\\tR3\\t2026/06\\tPC1\\t3a',
-    '5\\t'+nm('RG')+'\\tR3\\t2026/06\\tEPA2\\t2.5'].join('\\n');
+    '5\\t'+nm('RG')+'\\tR3\\t2026/06\\tEPA2\\t2.5',
+    '6\\t'+nm('RG')+'\\tR3\\t2026/06\\tEPA3\\t4,5',
+    '7\\t'+nm('RG')+'\\tR3\\t2026/06\\tEPA4\\t4.3'].join('\\n');
   parseCCCPaste();
   const pr=document.getElementById('ccc-paste-result').innerHTML;
   const lv=(rg.cccHistory[0]||{}).levels||{};
@@ -290,7 +293,8 @@ js = js.replace(/\ninit\(\);\s*$/, '\n') + `
   T('unknown code listed with line no., not stored',pr.includes('第 2 行')&&pr.includes('XYZ9')&&!Object.keys(lv).some(k=>k.includes('XYZ')));
   T('3c kept as "3c"',lv.EPA1==='3c');
   T('letter level on Milestone rejected + listed',!('PC1' in lv)&&pr.includes('第 4 行'));
-  T('half level on EPA rejected + listed',!('EPA2' in lv)&&pr.includes('第 5 行'));
+  T('v5.33: EPA half level 2.5 accepted (CCC sheet uses .5)',lv.EPA2==='2.5'&&!pr.includes('第 5 行'));
+  T('v5.33: EPA "4,5" (typo) and 4.3 rejected + listed',!('EPA3' in lv)&&!('EPA4' in lv)&&pr.includes('第 6 行')&&pr.includes('第 7 行'));
   await autoSync();writes();
 
   // ── 14. Legacy codes in stored CCC data are fixed once ──
@@ -305,8 +309,8 @@ js = js.replace(/\ninit\(\);\s*$/, '\n') + `
   await autoSync();T('no further writes',writes().length===0);
 
   // ── 15. Growth-chart scales and matrix Milestone source ──
-  T('EPA 3 plotted as 3a',epaLevelToY('3')===epaLevelToY('3a')&&epaLevelToY('3a')===3);
-  T('EPA axis 1,2,3a,3b,3c,4,5 evenly',['1','2','3a','3b','3c','4','5'].map(epaLevelToY).join()==='1,2,3,4,5,6,7');
+  T('EPA chart: plain 1–5 with halves; old 3a/3b/3c read as 3',['1','2.5','3.5','4.5','5'].map(epaLevelToY).join()==='1,2.5,3.5,4.5,5'&&['3a','3b','3c','2b'].map(epaLevelToY).join()==='3,3,3,2');
+  T('matrix reads EPA 4.5 from CCC',(()=>{const t={id:'TX',cccHistory:[{date:'2026/12',levels:{EPA1:'4.5'}}]};return getCCCScore(t,'EPA1',0)===4.5;})());
   T('MS 2.5 stays 2.5 (no 3a/3b mapping)',msScoreToY(2.5)===2.5&&msScoreToY('3')===3&&msScoreToY('3a')===null);
   rg.cccHistory=[{date:'2025/06',levels:{PC1:2}},{date:'2025/12',levels:{PC1:3.5}},{date:'2026/06',levels:{EPA1:'4'}}];
   T('matrix MS = latest CCC score',getCCCMsScore(rg,'PC1')===3.5);
@@ -316,6 +320,11 @@ js = js.replace(/\ninit\(\);\s*$/, '\n') + `
   let crash='';
   try{renderShher();document.getElementById('growth-res').value='RG';
     ['epa','ms'].forEach(c=>{document.getElementById('growth-cat').value=c;renderGrowthChart();});}catch(e){crash=e.message;}
+  // v5.33: manual 獨立診/留觀/九診 setting and EPA 2a/2b/3a manual levels removed; Milestone locks stay
+  T('v5.33: manual SHHER setting + EPA manual levels gone',!__HTML.includes('id="ward-res"')&&typeof setWard==='undefined'&&typeof setCCCLv==='undefined'&&typeof saveCCCSnapshot==='undefined');
+  document.getElementById('ccc-res').innerHTML='<option value="RG">RG</option>';document.getElementById('ccc-res').value='RG';renderCCCPanel();
+  T('v5.33: CCC panel still shows Milestone locks',document.getElementById('ccc-panel').innerHTML.includes('setItemLk'));
+  T('v5.33: CCC panel has no EPA level picker',!document.getElementById('ccc-panel').innerHTML.includes('setCCCLv'));
   T('matrix + growth chart render ('+crash+')',!crash&&document.getElementById('shher-table').innerHTML.includes('可呈現'));
 
   // ── 16. Whole-database upload is gone ──
